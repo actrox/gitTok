@@ -1,0 +1,36 @@
+{
+  "name": "GitTok · 像刷短视频一样刷 GitHub",
+  "short_name": "GitTok",
+  "description": "刷 GitHub 项目的全屏信息流：榜单、喜欢、收藏、分享和一键翻译。纯静态，无服务器。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#05060a",
+  "theme_color": "#05060a",
+  "orientation": "portrait",
+  "categories": [
+    "developer",
+    "news",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#FF8A5B</color>
+    <color name="colorPrimaryDark">#05060A</color>
+    <color name="colorAccent">#FFCC66</color>
+    <color name="gittokBackground">#05060A</color>
+</resources>
