@@ -2,14 +2,14 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-// Optional sub-path when hosted under GitHub Pages, e.g. /gittok.
+// Optional sub-path when hosted under GitHub Pages, e.g. /gitTok.
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH?.trim() || "";
 const asset = (path: string) => `${basePath}${path}`;
 
 export const metadata: Metadata = {
   title: "GitTok · 像刷短视频一样刷 GitHub",
   description:
-    "纯静态、无服务器的 GitHub 项目信息流：日榜、周榜、月榜、新榜，喜欢、不感兴趣、收藏、分享和一键翻译。数据直接从 GitHub 读取。",
+    "上下滑动，发现 GitHub 开源项目。按语言和主题筛选，阅读中文译文，遇到好项目就点 Star。",
   applicationName: "GitTok",
   manifest: asset("/manifest.webmanifest"),
   appleWebApp: {

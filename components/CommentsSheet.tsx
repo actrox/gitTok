@@ -87,7 +87,7 @@ export function CommentsSheet({ repo, comments, onClose, onAdd, onDelete }: Comm
 
         <div className="comments-local-note">
           <CommentIcon size={14} />
-          <span>本机评论区：评论只保存在这台设备上，其他人暂时看不到。</span>
+          <span>评论仅保存在本机，不会发布到 GitHub。</span>
         </div>
 
         <div className="comment-list" ref={listRef}>
@@ -95,7 +95,7 @@ export function CommentsSheet({ repo, comments, onClose, onAdd, onDelete }: Comm
             <div className="comments-empty">
               <CommentIcon size={32} />
               <h3>还没有评论</h3>
-              <p>说说你对这个项目的看法，或者留个使用体验。</p>
+              <p>记下试用心得，或下次想试的功能。</p>
             </div>
           ) : (
             ordered.map((comment) => (

@@ -71,7 +71,7 @@ export function LibrarySheet({
             <div className="library-empty">
               <StarIcon size={34} />
               <h3>还没有 Star 项目</h3>
-              <p>在卡片右侧点 Star，这里会保留一份本地记录；登录后 Star 会同步到 GitHub。</p>
+              <p>登录后，在项目卡片上点 Star，就能在这里找到它。</p>
             </div>
           ) : (
             <ul className="lib-list">
@@ -118,7 +118,7 @@ export function LibrarySheet({
         </div>
 
         <footer className="library-foot">
-          <p>Star 操作会同步到 GitHub；这里保留一份本地缓存。登录 Token 不会随备份导出。</p>
+          <p>这里只显示本机记录。移除记录不会取消 GitHub 上的 Star。备份不含 Token。</p>
           <div className="backup-actions">
             <button type="button" className="backup-button" onClick={() => void onExportBackup()}>
               导出数据

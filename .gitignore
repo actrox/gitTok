@@ -16,3 +16,12 @@ android/capacitor-cordova-android-plugins/build/
 android/app/src/main/assets/public/
 test-results/
 playwright-report/
+
+# 发布附件和本机签名材料
+*.apk
+*.aab
+*.jks
+*.keystore
+/GitTok*-source.zip
+.env.*
+!.env.example

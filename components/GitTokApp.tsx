@@ -955,28 +955,28 @@ export function GitTokApp() {
           <span>像刷短视频一样。</span>
         </h2>
         <p className="stage-lead">
-          日榜、周榜、月榜、新榜，全屏一张接一张。Star、Fork、Watch、评论区和一键翻译都在手边；没有后端，数据直接从 GitHub 拉取。
+          上下滑动，每次看一个开源项目。遇到感兴趣的工具，点开 README 看看怎么用。
         </p>
         <ul className="stage-points">
           <li>
             <span>01</span>
             <div>
-              <strong>五份动态榜单</strong>
-              <p>推荐、日榜、周榜、月榜、新榜，可按分类筛选</p>
+              <strong>按兴趣找项目</strong>
+              <p>浏览推荐和榜单，也能按语言或主题筛选。</p>
             </div>
           </li>
           <li>
             <span>02</span>
             <div>
-              <strong>GitHub 原生互动</strong>
-              <p>Star、Fork、Watch、评论、分享、翻译</p>
+              <strong>读懂项目文档</strong>
+              <p>一键翻译简介和 README，随手留下本机评论。</p>
             </div>
           </li>
           <li>
             <span>03</span>
             <div>
-              <strong>零服务器</strong>
-              <p>纯静态页面直连 GitHub，Token 存储在 Android Keystore</p>
+              <strong>连接 GitHub</strong>
+              <p>登录后可直接 Star、Fork 或 Watch 项目。</p>
             </div>
           </li>
         </ul>
@@ -1279,8 +1279,7 @@ export function GitTokApp() {
         <div className="stage-source-note">
           <SparkleIcon size={15} />
           <p>
-            纯静态页面直接从 GitHub Search API 与 MyMemory 读取数据。Star / Fork / Watch
-            通过 GitHub API 写入你的账号；评论、登录 Token 和缓存只保存在这台设备上。
+            榜单根据 GitHub 搜索结果生成。翻译时，所选文本会发送给 MyMemory。评论仅保存在本机。
           </p>
         </div>
       </aside>

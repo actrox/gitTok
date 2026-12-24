@@ -37,7 +37,7 @@ export function LoginSheet({ auth, onClose, onLogin, onLogout }: LoginSheetProps
 
     const trimmed = token.trim();
     if (!trimmed) {
-      setError("先把生成的 Token 粘贴进来。");
+      setError("请粘贴 GitHub Token。");
       return;
     }
 
@@ -101,15 +101,15 @@ export function LoginSheet({ auth, onClose, onLogin, onLogout }: LoginSheetProps
               <div className="login-benefit">
                 <CheckIcon size={17} />
                 <div>
-                  <strong>搜索额度已提升</strong>
-                  <p>每分钟最多 30 次搜索请求，未登录时只有 10 次。</p>
+                  <strong>已使用账号搜索额度</strong>
+                  <p>榜单和搜索共用额度，剩余次数以 GitHub 返回的结果为准。</p>
                 </div>
               </div>
               <div className="login-benefit">
                 <ShieldIcon size={17} />
                 <div>
-                  <strong>Token 只保存在本机</strong>
-                  <p>不会上传到我们的服务器，而且这个应用本身就没有服务器。</p>
+                  <strong>Token 不随备份导出</strong>
+                  <p>网页版使用浏览器本地存储，Android 版加密保存。</p>
                 </div>
               </div>
             </div>
@@ -144,7 +144,7 @@ export function LoginSheet({ auth, onClose, onLogin, onLogout }: LoginSheetProps
               </div>
               <div>
                 <h3>用 Personal Access Token 登录</h3>
-                <p>不登录也能刷；登录后额度更高，还能在应用内 Star / Fork / Watch。</p>
+                <p>浏览和搜索无需登录。连接后，Star、Fork 和 Watch 会直接同步到你的 GitHub 账号。</p>
               </div>
             </div>
 
@@ -163,9 +163,8 @@ export function LoginSheet({ auth, onClose, onLogin, onLogout }: LoginSheetProps
               <li>
                 <span>2</span>
                 <div>
-                  名字填 GitTok，有效期选 30 天。只刷榜单的话，Repository access 选 Public
-                  Repositories (read-only) 就够了；要在应用内 Star / Fork / Watch，需要给
-                  Token 开启 GitHub 对应的写权限，否则这些操作会提示权限不足。
+                  建议命名为 GitTok，并设置较短的有效期。只看公开项目时选择 Public Repositories (read-only)。
+                  如需操作仓库，请仅授予对应权限。
                 </div>
               </li>
               <li>
@@ -221,8 +220,7 @@ export function LoginSheet({ auth, onClose, onLogin, onLogout }: LoginSheetProps
 
             <p className="login-note">
               <ShieldIcon size={13} />
-              Token 只保存在本机：APK 用 Android Keystore 加密，网页版用 localStorage；
-              只会发送给 api.github.com。纯静态应用无法安全完成 GitHub OAuth 授权，所以这里用 Token 代替。
+              Token 用于向 GitHub 验证身份。Android 版通过 Keystore 加密保存，网页版以明文保存在 localStorage。请只在可信设备上登录。
             </p>
 
             <TranslationQuotaSettings />
@@ -271,8 +269,7 @@ function TranslationQuotaSettings() {
         翻译额度（可选）
       </h3>
       <p>
-        MyMemory 匿名免费额度很小。填一个邮箱后，翻译请求会携带它，通常可以把每日额度从约 5
-        千字符提高到约 5 万字符（以 MyMemory 规则为准）。邮箱只保存在本机。
+        翻译时，文本会发送给 MyMemory。填写邮箱可申请更高额度，邮箱也会随翻译请求发送。
       </p>
       <div className="translate-quota-row">
         <input
@@ -303,7 +300,7 @@ function TranslationQuotaSettings() {
       )}
       {saved && (
         <p className="translate-quota-saved" role="status">
-          已保存，之后翻译会使用这个邮箱。
+          翻译设置已保存。
         </p>
       )}
     </section>

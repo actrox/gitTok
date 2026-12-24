@@ -1,7 +1,7 @@
 {
   "name": "GitTok · 像刷短视频一样刷 GitHub",
   "short_name": "GitTok",
-  "description": "刷 GitHub 项目的全屏信息流：榜单、喜欢、收藏、分享和一键翻译。纯静态，无服务器。",
+  "description": "上下滑动，发现 GitHub 开源项目。按语言和主题筛选，阅读中文译文，遇到好项目就点 Star。",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
