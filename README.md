@@ -6,8 +6,8 @@
 
 | 版本 | 如何使用 |
 | --- | --- |
-| 网页版 | 无需登录即可浏览和搜索。在线站点待部署，目前可[本地运行](#本地运行)。 |
-| Android 版 | 支持 Android 8.0 及以上。正式安装包待发布，后续可在 [GitHub Releases](https://github.com/actrox/gitTok/releases) 下载。 |
+| 网页版 | [在线体验 GitTok](https://actrox.github.io/gitTok/) · 无需登录即可浏览和搜索。 |
+| Android 版 | [下载 v1.3.0 正式版 APK](https://github.com/actrox/gitTok/releases/download/v1.3.0/GitTok-1.3.0.apk) · Android 8.0 及以上 · [版本说明与校验值](https://github.com/actrox/gitTok/releases/tag/v1.3.0) |
 
 ## 界面预览
 
