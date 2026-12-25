@@ -25,3 +25,10 @@ playwright-report/
 /GitTok*-source.zip
 .env.*
 !.env.example
+/GitTok-signing*
+**/keystore.properties
+*.p12
+*.pem
+*.key
+*.zip
+/.android-build/

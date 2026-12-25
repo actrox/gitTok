@@ -15,13 +15,11 @@ import {
   createBackup,
   exportBackupFile,
   mergeActions,
-  mergeComments,
   mergeLibrary,
   parseBackup,
 } from "@/lib/backup";
 import { CATEGORIES, getCategory, type Category } from "@/lib/categories";
 import { copyText, formatCompact, repoZipUrl, requestTranslation } from "@/lib/client";
-import { checkComment } from "@/lib/comments";
 import { parseRepoDeepLink, repoDeepLink } from "@/lib/deep-link";
 import {
   classifyLink,
@@ -37,7 +35,7 @@ import {
   setRepositoryStar,
   setRepositoryWatch,
 } from "@/lib/github-client";
-import { buildPreferenceProfile, personalizeRecommend } from "@/lib/recommend";
+import { useRecommendations } from "@/lib/useRecommendations";
 import { deleteStoredToken, readStoredToken, writeStoredToken } from "@/lib/secure-token";
 import {
   FEED_TABS,
@@ -48,15 +46,14 @@ import {
   type GitHubActionsState,
   type LibraryState,
   type Repo,
-  type RepoComment,
   type TranslateResponse,
 } from "@/lib/types";
 import { useStoredState } from "@/lib/useStoredState";
 import { Avatar } from "./Avatar";
 import { CategorySheet } from "./CategorySheet";
-import { CommentsSheet } from "./CommentsSheet";
 import { DetailSheet } from "./DetailSheet";
 import {
+  BookmarkIcon,
   ArrowUpIcon,
   ChevronDownIcon,
   FilterIcon,
@@ -67,6 +64,11 @@ import {
   StarIcon,
   UserIcon,
 } from "./icons";
+import { FeedbackSheet } from "./FeedbackSheet";
+import { useVisitHistory } from "@/lib/useVisitHistory";
+import { DEFAULT_INTERESTS, setInterest, type Interests } from "@/lib/interests";
+import { checkUpdate } from "@/lib/update";
+import { useOffline } from "@/lib/useOffline";
 import { LibrarySheet } from "./LibrarySheet";
 import { LoginSheet } from "./LoginSheet";
 import { RepoCard } from "./RepoCard";
@@ -82,19 +84,11 @@ const TAB_LABELS: Record<FeedTab, string> = {
 
 const EMPTY_LIBRARY: LibraryState = { likes: {}, favorites: {}, dislikes: {} };
 const EMPTY_ACTIONS: GitHubActionsState = { forks: {}, watching: {} };
-const EMPTY_COMMENTS: Record<string, RepoComment[]> = {};
 const FEED_TABS_LIST = [...FEED_TABS];
 
 interface ToastState {
   id: number;
   message: string;
-}
-
-function makeCommentId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `comment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export function GitTokApp() {
@@ -110,10 +104,6 @@ export function GitTokApp() {
     "gittok.github-actions.v1",
     EMPTY_ACTIONS,
   );
-  const [comments, setComments, commentsReady] = useStoredState<Record<string, RepoComment[]>>(
-    "gittok.comments.v1",
-    EMPTY_COMMENTS,
-  );
   const [authProfile, setAuthProfile, authProfileReady] = useStoredState<AuthProfile | null>(
     "gittok.auth.profile.v2",
     null,
@@ -127,7 +117,7 @@ export function GitTokApp() {
   );
   const authReady = authProfileReady && tokenReady;
   const storageReady =
-    libraryReady && translationsReady && actionsReady && commentsReady && authReady;
+    libraryReady && translationsReady && actionsReady && authReady;
 
   const [activeTab, setActiveTab] = useState<FeedTab>("recommend");
   const [category, setCategory] = useState<Category>(CATEGORIES[0]);
@@ -137,7 +127,16 @@ export function GitTokApp() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [scrollTarget, setScrollTarget] = useState<number | null>(null);
   const [detailRepo, setDetailRepo] = useState<Repo | null>(null);
-  const [commentRepo, setCommentRepo] = useState<Repo | null>(null);
+  const [feedback, setFeedback] = useState<Repo | null>(null);
+  const closeFeedback = useCallback(() => setFeedback(null), []);
+  const [interests, setInterests] = useStoredState<Interests>("gittok.preferences.v1", DEFAULT_INTERESTS);
+  const offline = useOffline();
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== "android") return;
+    void checkUpdate();
+    const listener = CapacitorApp.addListener("resume", () => void checkUpdate());
+    return () => { void listener.then(handle => handle.remove()); };
+  }, []);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -218,8 +217,9 @@ export function GitTokApp() {
       }
     };
 
-    document.addEventListener("click", handleAnchorClick, true);
-    return () => document.removeEventListener("click", handleAnchorClick, true);
+    // 等阅读器先处理同仓库文档，未处理的外链再交给原生浏览器。
+    document.addEventListener("click", handleAnchorClick);
+    return () => document.removeEventListener("click", handleAnchorClick);
   }, [showToast]);
 
   const clearAuth = useCallback(async () => {
@@ -385,21 +385,41 @@ export function GitTokApp() {
   const activeLoading = Boolean(loading[activeTab]);
   const isLoadingAny = useMemo(() => Object.values(loading).some(Boolean), [loading]);
 
-  const baseItems = useMemo(() => activeFeed?.items ?? [], [activeFeed]);
-  const preferenceProfile = useMemo(
-    () => buildPreferenceProfile(library.favorites),
-    [library.favorites],
-  );
-  const items = useMemo(
-    () =>
-      activeTab === "recommend"
-        ? personalizeRecommend(baseItems, preferenceProfile, activeIndex)
-        : baseItems,
-    [activeTab, baseItems, preferenceProfile, activeIndex],
-  );
+  const recommending = activeTab === "recommend";
+  const recommendations = useRecommendations({
+    feed: feeds.recommend, stars: library.favorites, active: recommending, interests, offline,
+    index: activeIndex, auth, query: category.query,
+    paused: Boolean(feedback || detailRepo || loginOpen || categoryOpen || libraryOpen || searchOpen),
+  });
+  const { record } = recommendations;
+  const items = recommending ? recommendations.items : activeFeed?.items ?? [];
+
+  const { visits, visit, removeVisit } = useVisitHistory(items[activeIndex]);
+  const changeBookmark = useCallback((repo: Repo, add: boolean) => {
+    const at = Date.now();
+    setLibrary(old => {
+      const bookmarks = { ...old.bookmarks };
+      if (add) bookmarks[repo.id] = { repo, at };
+      else delete bookmarks[repo.id];
+      return { ...old, bookmarks };
+    });
+    if (add) { visit(repo); record(repo, "action"); }
+    showToast(add ? "已收藏到本机" : "已取消本地收藏");
+  }, [record, setLibrary, showToast, visit]);
+
+  const showSimilar = useCallback((repo: Repo) => {
+    record(repo, "more");
+    showToast("已增加类似推荐，不会同步到 GitHub");
+  }, [record, showToast]);
+
+  const showLess = useCallback((repo: Repo) => {
+    record(repo, "less");
+    showToast("已减少类似推荐");
+    if (recommending) setScrollTarget(activeIndex + 1);
+  }, [record, activeIndex, showToast, recommending]);
 
   const currentPosition = items.length > 0 ? Math.min(activeIndex + 1, items.length) : 0;
-  const starCount = Object.keys(library.favorites).length;
+  const savedCount = Object.keys(library.bookmarks ?? {}).length;
   const activeCategory = category;
 
   const resetScroll = useCallback(() => {
@@ -461,7 +481,7 @@ export function GitTokApp() {
   );
 
   useEffect(() => {
-    if (detailRepo || commentRepo || libraryOpen || loginOpen || categoryOpen || searchOpen) return;
+    if (feedback || detailRepo || libraryOpen || loginOpen || categoryOpen || searchOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
@@ -495,10 +515,10 @@ export function GitTokApp() {
   }, [
     activeIndex,
     categoryOpen,
-    commentRepo,
     detailRepo,
     goToSlide,
     items.length,
+    feedback,
     libraryOpen,
     loginOpen,
     searchOpen,
@@ -510,12 +530,9 @@ export function GitTokApp() {
     let removeListener: (() => void) | undefined;
 
     void CapacitorApp.addListener("backButton", () => {
+      if (feedback) { closeFeedback(); return; }
       if (searchOpen) {
         setSearchOpen(false);
-        return;
-      }
-      if (commentRepo) {
-        setCommentRepo(null);
         return;
       }
       if (detailRepo) {
@@ -549,7 +566,7 @@ export function GitTokApp() {
       cancelled = true;
       removeListener?.();
     };
-  }, [categoryOpen, commentRepo, detailRepo, libraryOpen, loginOpen, searchOpen]);
+  }, [feedback, closeFeedback, categoryOpen, detailRepo, libraryOpen, loginOpen, searchOpen]);
 
   const handleTabChange = useCallback(
     (next: FeedTab) => {
@@ -562,6 +579,11 @@ export function GitTokApp() {
     },
     [activeTab],
   );
+
+  function updateInterest(key: string, mode: keyof Interests) {
+    setInterests(old => setInterest(old, key, mode));
+    if (recommending) resetScroll();
+  }
 
   const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
@@ -672,12 +694,13 @@ export function GitTokApp() {
             [repo.id]: { url: fork.htmlUrl, fullName: fork.fullName, at: Date.now() },
           },
         }));
+        record(repo, "action");
         showToast("已 Fork 到你的 GitHub");
       } catch (caught) {
         reportActionError(caught, "Fork ");
       }
     },
-    [reportActionError, setActions, showToast],
+    [record, reportActionError, setActions, showToast],
   );
 
   const handleToggleWatch = useCallback(
@@ -697,12 +720,13 @@ export function GitTokApp() {
           else watching[repo.id] = Date.now();
           return { ...current, watching };
         });
+        if (!currentlyWatching) record(repo, "action");
         showToast(currentlyWatching ? "已取消 Watch" : "已 Watch 这个项目");
       } catch (caught) {
         reportActionError(caught, "Watch ");
       }
     },
-    [actions.watching, reportActionError, setActions, showToast],
+    [actions.watching, record, reportActionError, setActions, showToast],
   );
 
   const handleShare = useCallback(
@@ -755,10 +779,12 @@ export function GitTokApp() {
     [setTranslations],
   );
 
-  const openDetail = useCallback((repo: Repo) => setDetailRepo(repo), []);
+  const openDetail = useCallback((repo: Repo) => {
+    visit(repo);
+    record(repo, "read");
+    setDetailRepo(repo);
+  }, [record, visit]);
   const closeDetail = useCallback(() => setDetailRepo(null), []);
-  const openComments = useCallback((repo: Repo) => setCommentRepo(repo), []);
-  const closeComments = useCallback(() => setCommentRepo(null), []);
   const openLibrary = useCallback(() => setLibraryOpen(true), []);
   const closeLibrary = useCallback(() => setLibraryOpen(false), []);
   const openLogin = useCallback(() => setLoginOpen(true), []);
@@ -770,13 +796,13 @@ export function GitTokApp() {
 
   const openRepoFromLibrary = useCallback((repo: Repo) => {
     setLibraryOpen(false);
-    setDetailRepo(repo);
-  }, []);
+    openDetail(repo);
+  }, [openDetail]);
 
   const openRepoFromSearch = useCallback((repo: Repo) => {
     setSearchOpen(false);
-    setDetailRepo(repo);
-  }, []);
+    openDetail(repo);
+  }, [openDetail]);
 
   const removeStarFromLibrary = useCallback(
     (repo: Repo) => {
@@ -790,43 +816,16 @@ export function GitTokApp() {
     [setLibrary, showToast],
   );
 
-  const handleAddComment = useCallback(
-    (repoId: string, rawText: string): string | null => {
-      const checked = checkComment(rawText);
-      if (!checked.ok) return checked.reason;
-      const comment: RepoComment = { id: makeCommentId(), text: checked.text, at: Date.now() };
-      setComments((current) => ({
-        ...current,
-        [repoId]: [...(current[repoId] ?? []), comment],
-      }));
-      return null;
-    },
-    [setComments],
-  );
-
-  const handleDeleteComment = useCallback(
-    (repoId: string, commentId: string) => {
-      setComments((current) => {
-        const remaining = (current[repoId] ?? []).filter((comment) => comment.id !== commentId);
-        const next = { ...current };
-        if (remaining.length > 0) next[repoId] = remaining;
-        else delete next[repoId];
-        return next;
-      });
-    },
-    [setComments],
-  );
-
   const handleExportBackup = useCallback(async () => {
     try {
-      const backup = createBackup(library, translations, actions, comments);
+      const backup = createBackup(library, translations, actions);
       const result = await exportBackupFile(backup);
       if (result === "downloaded") showToast("备份文件已开始下载");
       else if (result === "shared") showToast("已打开分享面板，可保存备份");
     } catch (error) {
       showToast(error instanceof Error ? error.message : "导出备份失败，请稍后再试");
     }
-  }, [actions, comments, library, showToast, translations]);
+  }, [actions, library, showToast, translations]);
 
   const handleImportBackup = useCallback(
     async (file: File) => {
@@ -836,7 +835,6 @@ export function GitTokApp() {
         setLibrary((current) => mergeLibrary(current, backup.library));
         setTranslations((current) => ({ ...current, ...backup.translations }));
         setActions((current) => mergeActions(current, backup.actions));
-        setComments((current) => mergeComments(current, backup.comments));
         setActiveIndex(0);
         setScrollTarget(0);
         showToast("备份数据已导入");
@@ -844,7 +842,7 @@ export function GitTokApp() {
         showToast(error instanceof Error ? error.message : "备份导入失败");
       }
     },
-    [setActions, setComments, setLibrary, setTranslations, showToast],
+    [setActions, setLibrary, setTranslations, showToast],
   );
 
   const openSharedRepo = useCallback(
@@ -962,14 +960,14 @@ export function GitTokApp() {
             <span>01</span>
             <div>
               <strong>按兴趣找项目</strong>
-              <p>浏览推荐和榜单，也能按语言或主题筛选。</p>
+              <p>多看一会儿或打开 README，就能刷到更多相似项目。</p>
             </div>
           </li>
           <li>
             <span>02</span>
             <div>
               <strong>读懂项目文档</strong>
-              <p>一键翻译简介和 README，随手留下本机评论。</p>
+              <p>优先阅读作者提供的中文文档，也可一键翻译。</p>
             </div>
           </li>
           <li>
@@ -987,7 +985,7 @@ export function GitTokApp() {
           <kbd>
             <ChevronDownIcon size={12} />
           </kbd>
-          <span>方向键或滚轮切换项目</span>
+          <span>上下切项目 · 左右切榜 · 双击收藏 · 长按反馈</span>
         </div>
       </aside>
 
@@ -1046,16 +1044,17 @@ export function GitTokApp() {
               type="button"
               className="library-button"
               onClick={openLibrary}
-              aria-label={`打开我 Star 的项目，已 Star ${starCount} 个`}
+              aria-label={`打开项目库，本地收藏 ${savedCount} 个`}
             >
-              <StarIcon size={20} filled={starCount > 0} />
-              {starCount > 0 && (
-                <span className="library-count">{starCount > 99 ? "99+" : starCount}</span>
+              <BookmarkIcon size={20} filled={savedCount > 0} />
+              {savedCount > 0 && (
+                <span className="library-count">{savedCount > 99 ? "99+" : savedCount}</span>
               )}
             </button>
           </div>
         </header>
 
+        {offline && <span className="offline-note">离线 · 已缓存内容</span>}
         <nav className="feed-tabs" role="tablist" aria-label="榜单">
           {FEED_TABS.map((tab, index) => (
             <button
@@ -1116,7 +1115,7 @@ export function GitTokApp() {
               <div className="state-icon state-icon-warm" aria-hidden="true">
                 <StarIcon size={28} />
               </div>
-              <span className="eyebrow">NOTHING HERE</span>
+              {recommending && interests.blocked.length > 0 && <button className="btn-small" onClick={openCategory}>管理已屏蔽主题</button>}
               <h2>{activeCategory.id !== "all" ? "这个分类下暂时没有项目" : "这一栏暂时没有项目"}</h2>
               <p className="state-message">
                 {activeCategory.id !== "all"
@@ -1150,25 +1149,34 @@ export function GitTokApp() {
               aria-label={`${activeFeed.label}榜单，${items.length} 个项目`}
               tabIndex={0}
             >
-              {items.map((repo) => (
-                <RepoCard
-                  key={repo.id}
-                  repo={repo}
-                  starred={Boolean(library.favorites[repo.id])}
-                  watching={Boolean(actions.watching[repo.id])}
-                  forkUrl={actions.forks[repo.id]?.url}
-                  commentCount={comments[repo.id]?.length ?? 0}
-                  translatedText={translations[repo.id]}
-                  onToggleStar={handleToggleStar}
-                  onFork={handleFork}
-                  onToggleWatch={handleToggleWatch}
-                  onOpenComments={openComments}
-                  onShare={handleShare}
-                  onOpenDetail={openDetail}
-                  onTranslate={handleTranslate}
-                  onToast={showToast}
-                />
-              ))}
+              {items.map((repo, index) => (
+                Math.abs(index - activeIndex) > 5 ? (
+                  <div key={repo.id} className="slide" aria-hidden="true" />
+                ) : (
+                  <RepoCard
+                    key={repo.id}
+                    repo={repo}
+                    previewDistance={index - activeIndex}
+                    saved={Boolean(library.bookmarks?.[repo.id])}
+                    onSave={changeBookmark}
+                    onFeedback={setFeedback}
+                    onSwipe={step => handleTabChange(FEED_TABS[(FEED_TABS.indexOf(activeTab) + step + FEED_TABS.length) % FEED_TABS.length])}
+                    starred={Boolean(library.favorites[repo.id])}
+                    watching={Boolean(actions.watching[repo.id])}
+                    forkUrl={actions.forks[repo.id]?.url}
+                    translatedText={translations[repo.id]}
+                    onSimilar={recommending ? showSimilar : undefined}
+                    onLess={recommending ? showLess : undefined}
+                    more={recommending && index === items.length - 1 ? recommendations : undefined}
+                    onToggleStar={handleToggleStar}
+                    onFork={handleFork}
+                    onToggleWatch={handleToggleWatch}
+                    onShare={handleShare}
+                    onOpenDetail={openDetail}
+                    onTranslate={handleTranslate}
+                    onToast={showToast}
+                  />
+              )))}
             </div>
           )}
         </div>
@@ -1183,20 +1191,16 @@ export function GitTokApp() {
           />
         )}
 
-        {commentRepo && (
-          <CommentsSheet
-            key={commentRepo.id}
-            repo={commentRepo}
-            comments={comments[commentRepo.id] ?? []}
-            onClose={closeComments}
-            onAdd={handleAddComment}
-            onDelete={handleDeleteComment}
-          />
+        {feedback && (
+          <FeedbackSheet repo={feedback} onClose={closeFeedback} onSimilar={showSimilar} onLess={showLess}
+            onBlock={topic => updateInterest("topic:" + topic, "blocked")} />
         )}
-
         {libraryOpen && (
           <LibrarySheet
             library={library}
+            visits={visits}
+            onRemoveVisit={removeVisit}
+            onRemoveBookmark={repo => changeBookmark(repo, false)}
             onClose={closeLibrary}
             onOpenRepo={openRepoFromLibrary}
             onRemoveStar={removeStarFromLibrary}
@@ -1211,11 +1215,17 @@ export function GitTokApp() {
             onClose={closeLogin}
             onLogin={handleLogin}
             onLogout={handleLogout}
+            onResetRecommendations={() => {
+              recommendations.reset();
+              showToast("已清除浏览偏好，保留 Star 记录");
+              setLoginOpen(false);
+            }}
           />
         )}
 
         {categoryOpen && (
           <CategorySheet
+            interests={interests} onInterest={updateInterest}
             activeId={activeCategory.id}
             disabled={isLoadingAny}
             onClose={closeCategory}
@@ -1249,12 +1259,12 @@ export function GitTokApp() {
             </span>
           </div>
           {activeFeed?.description && (
-            <p className="stage-panel-rule">{activeFeed.description}</p>
+            <p className="stage-panel-rule">{recommending ? "根据停留、快划、阅读和 Star 调整推荐" : activeFeed.description}</p>
           )}
           <div className="stage-panel-list">
-            {items.slice(0, 3).map((repo, index) => (
+            {items.slice(activeIndex, activeIndex + 3).map((repo, index) => (
               <div className="stage-panel-item" key={repo.id}>
-                <span className="stage-panel-rank">{String(index + 1).padStart(2, "0")}</span>
+                <span className="stage-panel-rank">{String(activeIndex + index + 1).padStart(2, "0")}</span>
                 <span className="stage-panel-text">
                   <strong>{repo.name}</strong>
                   <span>@{repo.owner}</span>
@@ -1279,7 +1289,7 @@ export function GitTokApp() {
         <div className="stage-source-note">
           <SparkleIcon size={15} />
           <p>
-            榜单根据 GitHub 搜索结果生成。翻译时，所选文本会发送给 MyMemory。评论仅保存在本机。
+            榜单根据 GitHub 搜索结果生成。翻译时，所选文本会发送给 MyMemory。推荐偏好仅保存在本机。
           </p>
         </div>
       </aside>

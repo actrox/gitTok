@@ -88,3 +88,14 @@ describe("translateText", () => {
     await expect(translateText("x".repeat(100_001), "zh-CN")).rejects.toBeInstanceOf(TranslateError);
   });
 });
+
+it("临时故障自动重试，限流时停止重试", async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response("", { status: 503 }))
+    .mockResolvedValueOnce(successResponse("recovered"))
+    .mockResolvedValueOnce(new Response("", { status: 429 }));
+  vi.stubGlobal("fetch", fetchMock);
+  expect((await translateText("recover after a temporary outage")).text).toContain("recovered");
+  await expect(translateText("quota test")).rejects.toMatchObject({ status: 429 });
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});

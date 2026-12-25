@@ -6,8 +6,8 @@ import { accentFromId } from "@/lib/languages";
 import type { Repo, TranslateResponse } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import {
+  BookmarkIcon,
   BookIcon,
-  CommentIcon,
   DownloadIcon,
   ExternalIcon,
   EyeIcon,
@@ -18,17 +18,26 @@ import {
   TranslateIcon,
 } from "./icons";
 
+import { useCardGestures } from "@/lib/useCardGestures";
+import { ProjectPreview } from "./ProjectPreview";
+
 interface RepoCardProps {
+  previewDistance: number;
+  saved: boolean;
+  onSave: (repo: Repo, add: boolean) => void;
+  onFeedback: (repo: Repo) => void;
+  onSwipe: (step: number) => void;
   repo: Repo;
+  onSimilar?: (repo: Repo) => void;
+  onLess?: (repo: Repo) => void;
+  more?: { loading: boolean; error: string; finished: boolean; more: () => Promise<void> };
   starred: boolean;
   watching: boolean;
   forkUrl?: string | null;
-  commentCount: number;
   translatedText?: string;
   onToggleStar: (repo: Repo) => Promise<void>;
   onFork: (repo: Repo) => Promise<void>;
   onToggleWatch: (repo: Repo) => Promise<void>;
-  onOpenComments: (repo: Repo) => void;
   onShare: (repo: Repo) => void;
   onOpenDetail: (repo: Repo) => void;
   onTranslate: (repo: Repo) => Promise<TranslateResponse>;
@@ -38,16 +47,17 @@ interface RepoCardProps {
 type BusyAction = "star" | "fork" | "watch" | null;
 
 export function RepoCard({
-  repo,
+  repo, previewDistance, saved, onSave, onFeedback, onSwipe,
+  onSimilar,
+  onLess,
+  more,
   starred,
   watching,
   forkUrl,
-  commentCount,
   translatedText,
   onToggleStar,
   onFork,
   onToggleWatch,
-  onOpenComments,
   onShare,
   onOpenDetail,
   onTranslate,
@@ -124,10 +134,15 @@ export function RepoCard({
     }
   }
 
+  const gestures = useCardGestures(() => onSave(repo, true), () => onFeedback(repo), onSwipe);
   const zipUrl = repoZipUrl(repo);
 
   return (
     <article
+      {...gestures}
+      onContextMenu={event => {
+        if (!(event.target as Element).closest("a, button")) event.preventDefault();
+      }}
       className="slide"
       style={cardStyle}
       aria-label={`${repo.listLabel}第 ${repo.rank} 名：${repo.fullName}`}
@@ -142,13 +157,30 @@ export function RepoCard({
       <div className="card-scrim" aria-hidden="true" />
 
       <div className="card-content">
+        <ProjectPreview repo={repo} distance={previewDistance} />
         <div className="chip-row">
           <span className="rank-chip">
             <span className="rank-number">#{repo.rank}</span>
             {repo.listLabel}
           </span>
-          {repo.source === "new" && <span className="new-chip">NEW</span>}
-          {repo.ruleLabel && (
+          {!onLess && repo.source === "new" && <span className="new-chip">NEW</span>}
+          {onSimilar && (
+            <button type="button" className="heat-chip" onClick={() => onSimilar(repo)}>
+              ＋ 多看类似
+            </button>
+          )}
+          {onLess && (
+            <button type="button" className="heat-chip" onClick={() => onLess(repo)}>
+              − 少看类似
+            </button>
+          )}
+          {more && (
+            <button type="button" className="heat-chip" disabled={more.finished || more.loading}
+              onClick={() => void more.more()} title={more.error}>
+              {more.finished ? "已刷完，试试换分类" : more.loading ? "加载中…" : more.error ? "再试一次" : "继续刷"}
+            </button>
+          )}
+          {!onLess && repo.ruleLabel && (
             <span className="heat-chip" title="这一栏的筛选规则">
               <SparkleIcon size={12} />
               {repo.ruleLabel}
@@ -236,7 +268,12 @@ export function RepoCard({
         </div>
       </div>
 
-      <aside className="action-rail" aria-label="GitHub 项目操作">
+      <aside className="action-rail" aria-label="项目操作">
+        <button type="button" className={`rail-btn${saved ? " is-favorited" : ""}`} aria-pressed={saved}
+          aria-label={saved ? "取消本地收藏" : "收藏到本机"} onClick={() => onSave(repo, !saved)}>
+          <span className="rail-icon"><BookmarkIcon size={22} filled={saved} /></span>
+          <span className="rail-label">{saved ? "已收藏" : "收藏"}</span>
+        </button>
         <button
           type="button"
           className={`rail-btn${starred ? " is-starred" : ""}`}
@@ -291,18 +328,6 @@ export function RepoCard({
             {busy === "watch" ? <span className="spinner" aria-hidden="true" /> : <EyeIcon size={23} />}
           </span>
           <span className="rail-label">{busy === "watch" ? "…" : watching ? "已 Watch" : "Watch"}</span>
-        </button>
-
-        <button
-          type="button"
-          className="rail-btn"
-          onClick={() => onOpenComments(repo)}
-          aria-label={`打开评论区，当前 ${commentCount} 条评论`}
-        >
-          <span className="rail-icon">
-            <CommentIcon size={23} />
-          </span>
-          <span className="rail-label">{commentCount > 0 ? `评论 ${commentCount}` : "评论"}</span>
         </button>
 
         <button

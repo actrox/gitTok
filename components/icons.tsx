@@ -270,30 +270,12 @@ export function EyeIcon(props: IconProps) {
   );
 }
 
-export function CommentIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M21 11.5a8.4 8.4 0 0 1-11.9 7.5L4 20.5l1.6-4.6A8.4 8.4 0 1 1 21 11.5Z" />
-      <path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" />
-    </Svg>
-  );
-}
-
 export function DownloadIcon(props: IconProps) {
   return (
     <Svg {...props}>
       <path d="M12 3v11" />
       <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
       <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
-    </Svg>
-  );
-}
-
-export function SendIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="m22 2-7 20-4-9-9-4Z" />
-      <path d="M22 2 11 13" />
     </Svg>
   );
 }

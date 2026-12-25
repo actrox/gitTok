@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ChangeEvent } from "react";
+import { useState, useMemo, type ChangeEvent } from "react";
 import { formatCompact } from "@/lib/client";
 import type { LibraryState, Repo, RepoSnapshot } from "@/lib/types";
 import { useDialog } from "@/lib/useDialog";
@@ -9,6 +9,9 @@ import { CloseIcon, StarIcon, TrashIcon } from "./icons";
 
 interface LibrarySheetProps {
   library: LibraryState;
+  visits: RepoSnapshot[];
+  onRemoveVisit: (id?: string) => void;
+  onRemoveBookmark: (repo: Repo) => void;
   onClose: () => void;
   onOpenRepo: (repo: Repo) => void;
   onRemoveStar: (repo: Repo) => void;
@@ -22,6 +25,9 @@ function byNewest(a: RepoSnapshot, b: RepoSnapshot): number {
 
 export function LibrarySheet({
   library,
+  visits,
+  onRemoveVisit,
+  onRemoveBookmark,
   onClose,
   onOpenRepo,
   onRemoveStar,
@@ -30,6 +36,16 @@ export function LibrarySheet({
 }: LibrarySheetProps) {
   const { panelRef, closeButtonRef, onKeyDown } = useDialog(onClose);
   const stars = useMemo(() => Object.values(library.favorites).sort(byNewest), [library.favorites]);
+
+  const bookmarks = useMemo(() => Object.values(library.bookmarks ?? {}).sort(byNewest), [library.bookmarks]);
+  const sections = [
+    { label: "本地收藏", items: bookmarks, hint: "双击卡片或点收藏，稍后再看。无需登录。", remove: onRemoveBookmark },
+    { label: "浏览历史", items: visits, hint: "最近浏览过的 100 个项目会保存在本机。", remove: (repo: Repo) => onRemoveVisit(repo.id) },
+    { label: "Star", items: stars, hint: "登录后，在卡片上点 Star 即可同步到 GitHub。", remove: onRemoveStar },
+  ];
+  const [tab, setTab] = useState(!bookmarks.length && stars.length ? 2 : 0);
+  const section = sections[tab];
+  const [confirmClear, setConfirmClear] = useState(false);
 
   async function handleImportFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -52,30 +68,44 @@ export function LibrarySheet({
 
         <header className="library-head">
           <div>
-            <span className="eyebrow">STARRED</span>
-            <h2 id="library-title">我 Star 的项目</h2>
+            <span className="eyebrow">LIBRARY</span>
+            <h2 id="library-title">项目库</h2>
           </div>
           <button
             type="button"
             className="icon-btn"
             onClick={onClose}
-            aria-label="关闭我 Star 的项目"
+            aria-label="关闭项目库"
             ref={closeButtonRef}
           >
             <CloseIcon size={21} />
           </button>
         </header>
 
-        <div className="library-body">
-          {stars.length === 0 ? (
+        <div className="library-tabs">
+          {sections.map(({ label, items }, index) => (
+            <button key={label} type="button" aria-pressed={tab === index} className={tab === index ? "active" : ""}
+              onClick={() => { setTab(index); setConfirmClear(false); }}>
+              {label}<span className="tab-count">{items.length}</span>
+            </button>
+          ))}
+        </div>
+        <div className="library-body" key={tab}>
+          {tab === 1 && visits.length > 0 && (
+            <button type="button" className="btn-small" onClick={() => {
+              if (confirmClear) onRemoveVisit();
+              setConfirmClear(!confirmClear);
+            }}>{confirmClear ? "确认清空历史" : "清空历史"}</button>
+          )}
+          {section.items.length === 0 ? (
             <div className="library-empty">
               <StarIcon size={34} />
-              <h3>还没有 Star 项目</h3>
-              <p>登录后，在项目卡片上点 Star，就能在这里找到它。</p>
+              <h3>暂无{section.label}</h3>
+              <p>{section.hint}</p>
             </div>
           ) : (
             <ul className="lib-list">
-              {stars.map(({ repo }) => (
+              {section.items.map(({ repo }) => (
                 <li className="lib-item" key={repo.id}>
                   <button
                     type="button"
@@ -105,7 +135,7 @@ export function LibrarySheet({
                   <button
                     type="button"
                     className="lib-remove"
-                    onClick={() => onRemoveStar(repo)}
+                    onClick={() => section.remove(repo)}
                     aria-label={`从本机列表移除 ${repo.fullName}`}
                     title="从本机列表移除"
                   >
@@ -118,7 +148,7 @@ export function LibrarySheet({
         </div>
 
         <footer className="library-foot">
-          <p>这里只显示本机记录。移除记录不会取消 GitHub 上的 Star。备份不含 Token。</p>
+          <p>移除本机记录不会取消 GitHub Star。备份含本地收藏，不含历史和 Token。</p>
           <div className="backup-actions">
             <button type="button" className="backup-button" onClick={() => void onExportBackup()}>
               导出数据

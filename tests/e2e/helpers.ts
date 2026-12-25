@@ -55,6 +55,7 @@ export function fixture(tab: string) {
 
 export async function installGitHubMocks(page: Page): Promise<ApiCall[]> {
   const calls: ApiCall[] = [];
+  await page.route("https://raw.githubusercontent.com/**", route => route.fulfill({ status: 404 }));
 
   await page.route("https://api.github.com/**", async (route) => {
     const request = route.request();

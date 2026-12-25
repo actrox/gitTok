@@ -105,12 +105,3 @@ export function repoZipUrl(repo: Repo): string {
   const branch = (repo.defaultBranch ?? "main").split("/").map(encodeURIComponent).join("/");
   return `https://github.com/${repo.fullName}/archive/refs/heads/${branch}.zip`;
 }
-
-export function formatShortTime(timestamp: number): string {
-  return new Intl.DateTimeFormat("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(timestamp);
-}

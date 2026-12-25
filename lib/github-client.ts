@@ -115,6 +115,10 @@ function daysAgoDate(days: number): string {
 }
 
 function queryFor(rule: Rule): string {
+  if (rule.source === "discovery") {
+    // 固定公开查询，不把用户本地的兴趣标签和浏览历史传给 GitHub。
+    return `is:public archived:false stars:50..2000 created:>=${daysAgoDate(180)} pushed:>=${daysAgoDate(14)}`;
+  }
   const parts = [`created:>=${daysAgoDate(rule.createdDays)}`];
   if (rule.pushedDays !== null) parts.push(`pushed:>=${daysAgoDate(rule.pushedDays)}`);
   parts.push("stars:>3");
@@ -237,13 +241,15 @@ async function fetchList(
   tab: ListTab,
   auth: AuthState | null,
   categoryQuery = "",
+  page = 1,
+  rule = RULES[tab],
 ): Promise<FeedResponse> {
-  const rule = RULES[tab];
   const url = new URL(`${API_BASE}/search/repositories`);
   url.searchParams.set("q", [queryFor(rule), categoryQuery].filter(Boolean).join(" "));
-  url.searchParams.set("sort", "stars");
+  url.searchParams.set("sort", rule.source === "discovery" ? "updated" : "stars");
   url.searchParams.set("order", "desc");
   url.searchParams.set("per_page", String(SEARCH_PER_PAGE));
+  if (page > 1) url.searchParams.set("page", String(page));
 
   const response = await request(url.toString(), {
     headers: headersFor(auth?.token),
@@ -257,10 +263,26 @@ async function fetchList(
     tab,
     label: rule.label,
     description: rule.description,
-    items: items.map((item, index) => mapRepo(item, index, rule)),
+    items: items.map((item, index) => mapRepo(item, index + (page - 1) * SEARCH_PER_PAGE, rule)),
     fetchedAt: new Date().toISOString(),
     fromCache: false,
   };
+}
+
+export const RECOMMEND_SOURCES = ["discovery", "monthly", "weekly", "new"] as const;
+
+/** 轮流补充新鲜小项目和热门项目，周榜与新榜首页已经在首屏加载。 */
+export async function fetchMoreRecommendations(cursor: number, auth: AuthState | null, query: string) {
+  const source = RECOMMEND_SOURCES[cursor % RECOMMEND_SOURCES.length];
+  const page = Math.floor(cursor / RECOMMEND_SOURCES.length) + (source === "weekly" || source === "new" ? 2 : 1);
+  const feed = source === "discovery"
+    ? await fetchList("monthly", auth, query, page, {
+        label: "新发现", description: "近期活跃的小项目", ruleLabel: "近半年创建 · 50–2000 Star",
+        createdDays: 180, pushedDays: 14, source: "discovery",
+      })
+    : await fetchList(source, auth, query, page);
+  // 每个查询最多取 33 个完整页，避免越过搜索结果上限。
+  return { items: feed.items, exhausted: feed.items.length < SEARCH_PER_PAGE || page >= 33 };
 }
 
 function interleave(weekly: Repo[], fresh: Repo[]): Repo[] {
@@ -350,6 +372,12 @@ function writeCache(tab: FeedTab, categoryId: string, feed: FeedResponse): void 
   }
 }
 
+/** 缓存正在浏览的位置和下一批卡片。不改动联网时使用的榜单缓存。 */
+export function cacheOfflineQueue(feed: FeedResponse, items: Repo[], index: number) {
+  if (!items[index]) return;
+  writeCache("recommend", "offline-all", { ...feed, items: items.slice(index, index + 45) });
+}
+
 export interface FetchFeedOptions {
   auth: AuthState | null;
   force?: boolean;
@@ -362,7 +390,12 @@ export async function fetchFeedTab(tab: FeedTab, options: FetchFeedOptions): Pro
   const { auth, force = false, categoryId = "all", categoryQuery = "" } = options;
 
   if (!force) {
-    const cached = readCache(tab, categoryId);
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    const cached = readCache(tab, categoryId, offline);
+    if (offline && tab === "recommend") {
+      const queued = readCache(tab, "offline-" + categoryId, true);
+      if (queued?.items.length) return queued;
+    }
     if (cached) return cached;
   }
 

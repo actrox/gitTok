@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   createBackup,
   mergeActions,
-  mergeComments,
   mergeLibrary,
   parseBackup,
 } from "./backup";
-import type { GitHubActionsState, LibraryState, Repo, RepoComment } from "./types";
+import type { GitHubActionsState, LibraryState, Repo } from "./types";
 
 function makeRepo(overrides: Partial<Repo> = {}): Repo {
   return {
@@ -35,6 +34,7 @@ function makeRepo(overrides: Partial<Repo> = {}): Repo {
 
 const library: LibraryState = {
   likes: {},
+  bookmarks: { "demo/app": { repo: makeRepo(), at: 101 } },
   favorites: { "demo/app": { repo: makeRepo(), at: 100 } },
   dislikes: {},
 };
@@ -42,17 +42,14 @@ const actions: GitHubActionsState = {
   forks: { "demo/app": { url: "https://github.com/me/app", fullName: "me/app", at: 200 } },
   watching: { "demo/app": 300 },
 };
-const comments: Record<string, RepoComment[]> = {
-  "demo/app": [{ id: "c1", text: "很不错", at: 400 }],
-};
-
 describe("backup", () => {
   it("round-trips data and never contains a token", () => {
-    const backup = createBackup(library, { "demo/app": "译文" }, actions, comments);
+    const backup = createBackup(library, { "demo/app": "译文" }, actions);
     const parsed = parseBackup(JSON.stringify(backup));
     expect(parsed.library.favorites["demo/app"].repo.fullName).toBe("demo/app");
+    expect(parsed.library.bookmarks?.["demo/app"].at).toBe(101);
     expect(parsed.actions.forks["demo/app"].fullName).toBe("me/app");
-    expect(parsed.comments["demo/app"][0].text).toBe("很不错");
+    expect(backup).not.toHaveProperty("comments");
     expect(JSON.stringify(parsed)).not.toContain("token");
   });
 
@@ -61,7 +58,7 @@ describe("backup", () => {
     expect(() => parseBackup(JSON.stringify({ app: "Other", version: 1 }))).toThrow();
   });
 
-  it("sanitizes imported repositories and drops bad URLs / banned comments", () => {
+  it("sanitizes imported repositories and ignores legacy comments", () => {
     const malicious = {
       app: "GitTok",
       version: 1,
@@ -75,12 +72,12 @@ describe("backup", () => {
         },
       },
       actions: {},
-      comments: { "demo/app": [{ id: "x", text: "傻逼", at: 1 }] },
+      comments: { "demo/app": [{ id: "x", text: "旧记录", at: 1 }] },
       translations: { "demo/app": "ok" },
     };
     const parsed = parseBackup(JSON.stringify(malicious));
     expect(parsed.library.favorites["demo/app"].repo.url).toBe("https://github.com/demo/app");
-    expect(parsed.comments["demo/app"] ?? []).toEqual([]);
+    expect(parsed).not.toHaveProperty("comments");
   });
 
   it("merges imports without dropping existing data", () => {
@@ -90,11 +87,6 @@ describe("backup", () => {
       dislikes: {},
     });
     expect(Object.keys(merged.favorites).sort()).toEqual(["demo/app", "other/repo"]);
-
-    const mergedComments = mergeComments(comments, {
-      "demo/app": [{ id: "c1", text: "我自己改过", at: 400 }, { id: "c2", text: "新评论", at: 500 }],
-    });
-    expect(mergedComments["demo/app"].map((item) => item.id)).toEqual(["c1", "c2"]);
 
     const mergedActions = mergeActions(actions, { forks: {}, watching: { "demo/app": 999 } });
     expect(mergedActions.watching["demo/app"]).toBe(999);

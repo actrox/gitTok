@@ -2,7 +2,7 @@ export const FEED_TABS = ["recommend", "daily", "weekly", "monthly", "new"] as c
 
 export type FeedTab = (typeof FEED_TABS)[number];
 
-export type RepoSource = "search" | "new";
+export type RepoSource = "search" | "new" | "discovery";
 
 export interface Repo {
   /** Lowercase "owner/name", stable across tabs. */
@@ -74,6 +74,8 @@ export interface RepoSnapshot {
 
 /** Repo cache field historically called favorites; now it represents Starred repos. */
 export interface LibraryState {
+  /** 本机收藏独立于 GitHub Star，旧版备份没有这一项。 */
+  bookmarks?: Record<string, RepoSnapshot>;
   /** Legacy local likes; kept so old backups can still be parsed. */
   likes: Record<string, RepoSnapshot>;
   /** Starred repositories cached locally (GitHub Star). */
@@ -95,10 +97,4 @@ export interface GitHubActionsState {
   forks: Record<string, RepoForkInfo>;
   /** Repos this device has chosen to watch. */
   watching: Record<string, number>;
-}
-
-export interface RepoComment {
-  id: string;
-  text: string;
-  at: number;
 }

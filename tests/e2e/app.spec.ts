@@ -3,17 +3,19 @@ import fs from "node:fs";
 import { installGitHubMocks, TEST_TOKEN } from "./helpers";
 
 test.describe("GitTok web app", () => {
-  test("GitHub rail, comments, login actions and backup", async ({ page }) => {
+  test("GitHub rail, login actions and backup", async ({ page }) => {
     const calls = await installGitHubMocks(page);
     await page.goto("/");
 
     await expect(page.locator(".slide .repo-title").first()).toHaveText("weekly-hit");
     const rail = page.locator(".slide").first().locator(".rail-btn");
     await expect(rail).toHaveCount(6);
-    await expect(rail.nth(0)).toContainText("Star");
-    await expect(rail.nth(1)).toContainText("Fork");
-    await expect(rail.nth(2)).toContainText("Watch");
-    await expect(rail.nth(3)).toContainText("评论");
+    await expect(rail.first()).toContainText("收藏");
+    await expect(rail.nth(1)).toContainText("Star");
+    await expect(rail.nth(2)).toContainText("Fork");
+    await expect(rail.nth(3)).toContainText("Watch");
+    await expect(rail.nth(4)).toContainText("分享");
+    await expect(page.getByRole("button", { name: /评论/ })).toHaveCount(0);
     await expect(page.locator(".slide").first()).not.toContainText("喜欢");
 
     const zipHref = await page.locator(".slide").first().locator(".btn-download").getAttribute("href");
@@ -24,19 +26,6 @@ test.describe("GitTok web app", () => {
     await expect(page.locator(".login-sheet")).toBeVisible();
     await page.getByRole("button", { name: "关闭 GitHub 账号设置" }).click();
     await expect(page.locator(".login-sheet")).toBeHidden();
-
-    // Local comments and the blocklist.
-    await page.getByRole("button", { name: /打开评论区/ }).first().click();
-    await expect(page.locator(".comments-sheet")).toBeVisible();
-    await page.locator(".comments-sheet textarea").fill("这个项目不错，准备试试。");
-    await page.locator(".comment-send").click();
-    await expect(page.locator(".comment-item")).toHaveCount(1);
-    await page.locator(".comments-sheet textarea").fill("你是傻逼吗");
-    await page.locator(".comment-send").click();
-    await expect(page.locator(".comment-error")).toContainText("不合适的词");
-    await expect(page.locator(".comment-item")).toHaveCount(1);
-    await page.getByRole("button", { name: "关闭评论区" }).click();
-    await expect(page.locator(".comments-sheet")).toBeHidden();
 
     // Login (web token fallback) and GitHub-native actions.
     await page.locator(".account-button:not(.category-button):not(.search-button)").click();
@@ -69,7 +58,7 @@ test.describe("GitTok web app", () => {
     const backup = JSON.parse(fs.readFileSync(backupPath as string, "utf8"));
     expect(backup.app).toBe("GitTok");
     expect(Object.keys(backup.library.favorites)).toContain("orbit/weekly-hit");
-    expect(Object.keys(backup.comments)).toContain("orbit/weekly-hit");
+    expect(backup).not.toHaveProperty("comments");
     expect(JSON.stringify(backup)).not.toContain(TEST_TOKEN);
   });
 
@@ -123,4 +112,53 @@ test.describe("GitTok web app", () => {
     await expect(page.locator(".readme-translation-meta")).toContainText("机器翻译正文");
     expect(translationRequests.length).toBeGreaterThan(1);
   });
+});
+
+test("仓库自带的中文文档留在同一个阅读器内", async ({ page, context }) => {
+  await installGitHubMocks(page);
+  await page.route("**/repos/orbit/weekly-hit/readme", route => route.fulfill({
+    body: "# English\n\n[简体中文](./docs/README.zh-CN.md)\n\n[中文](https://github.com/orbit/weekly-hit/blob/main/docs/README.zh-CN.md)",
+  }));
+  await page.route("**/repos/orbit/weekly-hit/contents/docs/README.zh-CN.md", route => route.fulfill({
+    body: "# 作者提供的中文说明\n\n![图标](../icon.png)",
+  }));
+  await page.goto("/");
+  await page.locator(".btn-readme").first().click();
+  for (const selector of [".markdown-body a[href*=HEAD]", ".markdown-body a[href*=main]", ".readme-switch button:last-child"]) {
+    await expect(page.locator(".markdown-body")).toContainText("English");
+    await page.locator(selector).first().click();
+    await expect(page.locator(".markdown-body")).toContainText("作者提供的中文说明");
+    await expect(page.locator(".markdown-body img")).toHaveAttribute("src","https://raw.githubusercontent.com/orbit/weekly-hit/HEAD/icon.png");
+    expect(context.pages()).toHaveLength(1);
+    await page.getByRole("button", { name: /返回 README/ }).click();
+  }
+});
+
+test("少看类似会翻到下一项，追加项目后向上滑仍能回到原卡片", async ({ page }) => {
+  const calls = await installGitHubMocks(page);
+  await page.goto("/");
+  const first = page.locator(".slide").first();
+  await expect(first).toContainText("weekly-hit");
+  await first.getByRole("button", { name: /少看类似/ }).click();
+  await expect(page.locator(".slide").nth(1)).toBeInViewport({ratio: 0.9});
+  await expect.poll(() => calls.filter(c => c.path === "/search/repositories").length >= 3).toBe(true);
+  await expect(page.locator(".slide .repo-title", {hasText:"monthly-gem"})).toHaveCount(1);
+  await page.keyboard.press("ArrowUp");
+  await expect(first).toBeInViewport({ratio: 0.9});
+  await expect(first).toContainText("weekly-hit");
+  await page.reload();
+  await expect(page.locator(".slide .repo-title").first()).toBeVisible();
+  await expect(page.locator(".slide .repo-title").first()).not.toHaveText("weekly-hit");
+});
+
+test("多看类似无需登录，也不发送 GitHub 写请求", async ({ page }) => {
+  const calls = await installGitHubMocks(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const first = page.locator(".slide").first();
+  await first.getByRole("button", { name: /多看类似/ }).click();
+  await expect(first).toBeInViewport({ratio: 0.95});
+  await expect(page.locator(".login-sheet")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("gittok.interests.v1") || "[]")[0]?.signal)).toBe("more");
+  expect(calls.every(call => call.method === "GET")).toBe(true);
 });

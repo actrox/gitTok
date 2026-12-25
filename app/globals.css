@@ -2974,7 +2974,7 @@ img {
 }
 
 /* ------------------------------------------------------------------ */
-/* GitHub action rail + comments + categories + backup                 */
+/* GitHub action rail + categories + backup                 */
 /* ------------------------------------------------------------------ */
 
 .rail-btn {
@@ -3096,272 +3096,6 @@ img {
   border-color: rgba(255, 255, 255, 0.22);
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
-}
-
-/* Comments ---------------------------------------------------------- */
-
-.comments-sheet {
-  height: 82%;
-}
-
-.comments-head {
-  display: flex;
-  flex-shrink: 0;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 18px 20px 10px;
-}
-
-.comments-head-text {
-  min-width: 0;
-}
-
-.comments-head h2 {
-  margin: 6px 0 0;
-  color: #fff;
-  font-size: 25px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-}
-
-.comments-head p {
-  margin: 5px 0 0;
-  overflow: hidden;
-  color: rgba(255, 255, 255, 0.42);
-  font-family: var(--font-mono);
-  font-size: 10px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.comments-local-note {
-  display: flex;
-  flex-shrink: 0;
-  align-items: flex-start;
-  gap: 6px;
-  margin: 0 20px 8px;
-  padding: 9px 10px;
-  border: 1px solid rgba(255, 204, 102, 0.14);
-  border-radius: 10px;
-  background: rgba(255, 204, 102, 0.07);
-  color: #ffd699;
-  font-size: 10.5px;
-  line-height: 1.55;
-}
-
-.comments-local-note svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.comment-list {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-  gap: 14px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 8px 20px 14px;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
-  scrollbar-width: thin;
-}
-
-.comment-list::-webkit-scrollbar {
-  width: 4px;
-}
-
-.comment-list::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-}
-
-.comments-empty {
-  display: flex;
-  min-height: 180px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: rgba(255, 255, 255, 0.28);
-  text-align: center;
-}
-
-.comments-empty h3 {
-  margin: 4px 0 0;
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.comments-empty p {
-  max-width: 240px;
-  margin: 0;
-  color: rgba(255, 255, 255, 0.42);
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-.comment-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.comment-avatar {
-  display: grid;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border-radius: 50%;
-  background: linear-gradient(135deg, rgba(255, 138, 91, 0.92), rgba(137, 104, 255, 0.92));
-  color: #170e09;
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.comment-main {
-  min-width: 0;
-  flex: 1;
-  padding: 10px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 4px 14px 14px 14px;
-  background: rgba(255, 255, 255, 0.035);
-}
-
-.comment-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: rgba(255, 255, 255, 0.38);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-}
-
-.comment-meta strong {
-  color: rgba(255, 255, 255, 0.8);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.comment-delete {
-  display: grid;
-  width: 24px;
-  height: 24px;
-  margin-left: auto;
-  place-items: center;
-  border-radius: 50%;
-  color: rgba(255, 255, 255, 0.32);
-  transition: color 0.2s ease, background 0.2s ease;
-}
-
-.comment-delete:hover {
-  background: rgba(255, 107, 87, 0.1);
-  color: #ff9a8a;
-}
-
-.comment-text {
-  margin: 6px 0 0;
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 13px;
-  line-height: 1.65;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.comment-composer {
-  display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 20px calc(16px + env(safe-area-inset-bottom));
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(6, 8, 14, 0.55);
-}
-
-.comment-field {
-  position: relative;
-  padding: 10px 12px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.045);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.comment-field:focus-within {
-  border-color: rgba(255, 204, 102, 0.5);
-  box-shadow: 0 0 0 3px rgba(255, 204, 102, 0.08);
-}
-
-.comment-field.has-error {
-  border-color: rgba(255, 107, 87, 0.55);
-}
-
-.comment-field textarea {
-  display: block;
-  width: 100%;
-  min-height: 42px;
-  padding: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: #fff;
-  font: inherit;
-  font-size: 13px;
-  line-height: 1.6;
-  resize: none;
-}
-
-.comment-field textarea::placeholder {
-  color: rgba(255, 255, 255, 0.28);
-}
-
-.comment-count {
-  position: absolute;
-  right: 12px;
-  bottom: 6px;
-  color: rgba(255, 255, 255, 0.28);
-  font-family: var(--font-mono);
-  font-size: 9px;
-  pointer-events: none;
-}
-
-.comment-error {
-  margin: 0;
-  color: #ffada0;
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.comment-composer-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  color: rgba(255, 255, 255, 0.32);
-  font-size: 10px;
-}
-
-.comment-send {
-  display: inline-flex;
-  height: 36px;
-  align-items: center;
-  gap: 6px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: linear-gradient(100deg, #ff8a5b, #ffcf6e);
-  color: #1b0f0a;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.comment-send:disabled {
-  cursor: default;
-  filter: grayscale(0.35);
-  opacity: 0.45;
 }
 
 /* Categories -------------------------------------------------------- */
@@ -3996,4 +3730,48 @@ img {
 
 .translate-quota-saved {
   color: #ffd699 !important;
+}
+
+/* 预览只使用卡片信息上方的剩余空间，保持项目标题和操作区位置稳定。 */
+.slide { touch-action: pan-y pinch-zoom; -webkit-touch-callout: none; }
+.card-content { user-select: none; }
+.preview-space {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  pointer-events: none;
+  margin-bottom: 4px;
+}
+.preview-space img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 18px #0006);
+}
+.interest-tabs { margin-bottom: 12px; }
+.interest-form { display: flex; gap: 8px; }
+.interest-form input {
+  min-width: 0;
+  flex: 1;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid #ffffff25;
+  background: #ffffff09;
+  color: white;
+}
+.offline-note {
+  position: absolute;
+  top: calc(102px + env(safe-area-inset-top));
+  left: 20px;
+  z-index: 9;
+  font-size: 11px;
+  color: #ffcc95;
+  pointer-events: none;
+}
+.library-tabs > button { white-space: nowrap; gap: 3px; }
+.category-chip { max-width: 100%; overflow-wrap: anywhere; }
+@media (max-height: 680px) {
+  .action-rail { gap: 6px; bottom: 73px; }
+  .card-content { gap: 7px; padding-top: calc(105px + env(safe-area-inset-top)); }
 }

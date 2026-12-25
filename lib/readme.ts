@@ -1,5 +1,6 @@
 "use client";
 
+import { publicReadme } from "./preview";
 import type { ReadmeResponse } from "./types";
 
 const API_BASE = "https://api.github.com";
@@ -198,6 +199,11 @@ export async function getReadme(
   if (cached) return cached;
 
   const { owner, name } = splitRepo(fullName);
+  if (typeof window !== "undefined" && !navigator.onLine) {
+    const text = await publicReadme(fullName).catch(() => null);
+    if (text) return resultFromText(text, fullName, "README.md");
+    throw new ReadmeError("此项目的 README 尚未缓存，请联网后重试。");
+  }
   let result = await requestReadmeViaApi(owner, name, fullName, token ?? null);
   if (!result) {
     result = await requestReadmeViaRaw(owner, name, fullName);
@@ -205,4 +211,28 @@ export async function getReadme(
 
   readmeCache.set(fullName, result);
   return result;
+}
+
+/** 文档路径已由阅读器校验。只从当前仓库读取，令牌不发往 raw 域名。 */
+export async function getLinkedDocument(fullName: string, path: string, token: string | null) {
+  splitRepo(fullName);
+  const key = `${fullName}/${path}`;
+  const cached = readmeCache.get(key);
+  if (cached) return cached;
+  const response = await fetchWithTimeout(
+    `${API_BASE}/repos/${fullName}/contents/${path}`,
+    { headers: {
+      Accept: "application/vnd.github.raw+json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    } },
+    API_TIMEOUT_MS,
+  ).catch(() => null);
+  const result = response?.ok ? response : await fetchWithTimeout(
+    `https://raw.githubusercontent.com/${fullName}/HEAD/${path}`, {}, RAW_TIMEOUT_MS,
+  );
+  if (!result.ok) throw new ReadmeError("无法读取这份文档，请重试或返回原文。", result.status);
+  const data = resultFromText(await result.text(), fullName, path);
+  data.sourceUrl = `https://github.com/${fullName}/blob/HEAD/${path}`;
+  readmeCache.set(key, data);
+  return data;
 }

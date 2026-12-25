@@ -1,10 +1,11 @@
 {
   "name": "gittok",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node scripts/offline.mjs",
     "preview": "npx --yes serve@14 out",
     "typecheck": "tsc --noEmit",
     "android:sync": "npm run build && npx cap sync android",

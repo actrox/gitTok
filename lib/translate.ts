@@ -114,6 +114,9 @@ function looksLikeChinese(text: string): boolean {
 }
 
 async function translateChunk(chunk: string, target: string): Promise<string> {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    throw new TranslateError("当前离线，请联网后再翻译", 503);
+  }
   const url = new URL(MYMEMORY_ENDPOINT);
   url.searchParams.set("q", chunk);
   url.searchParams.set("langpair", `autodetect|${target}`);
@@ -146,8 +149,11 @@ async function translateChunk(chunk: string, target: string): Promise<string> {
     clearTimeout(timer);
   }
 
+  if (response.status === 429) {
+    throw new TranslateError("MyMemory 请求过多或额度不足，请稍后重试，或在账号设置中填写翻译邮箱。", 429);
+  }
   if (!response.ok) {
-    throw new TranslateError(`翻译服务暂时不可用（HTTP ${response.status}）`, 502);
+    throw new TranslateError(`MyMemory 未能处理请求（HTTP ${response.status}），请稍后重试`, response.status);
   }
 
   let data: {
@@ -162,14 +168,14 @@ async function translateChunk(chunk: string, target: string): Promise<string> {
     throw new TranslateError("翻译服务返回了无法解析的结果", 502);
   }
 
-  if (data.quotaFinished) {
+  if (data.quotaFinished || Number(data.responseStatus) === 429) {
     throw new TranslateError("今日免费翻译额度已用完，明天再试", 429);
   }
 
   const status = Number(data.responseStatus);
   const translated = data.responseData?.translatedText?.trim();
   if ((Number.isFinite(status) && status !== 200) || !translated) {
-    throw new TranslateError(data.responseDetails || "翻译服务暂时不可用", 502);
+    throw new TranslateError(data.responseDetails || "MyMemory 没有返回译文，请稍后重试", status >= 400 ? status : 502);
   }
   if (/^MYMEMORY WARNING/i.test(translated)) {
     throw new TranslateError("今日免费翻译额度已用完，明天再试", 429);
@@ -182,7 +188,13 @@ async function translateChunkCached(chunk: string, target: string): Promise<stri
   const hit = chunkCache.get(key);
   if (hit && hit.expires > Date.now()) return hit.value;
 
-  const value = await translateChunk(chunk, target);
+  // 临时网络错误仅重试失败的分段一次，避免限流时反复消耗额度。
+  const value = await translateChunk(chunk, target).catch(async error => {
+    if (!(error instanceof TranslateError) || ![500, 502, 503, 504].includes(error.status) ||
+        (typeof navigator !== "undefined" && navigator.onLine === false)) throw error;
+    await new Promise(resolve => setTimeout(resolve, 900));
+    return translateChunk(chunk, target);
+  });
   chunkCache.set(key, { value, expires: Date.now() + CACHE_TTL_MS });
   if (chunkCache.size > 2000) {
     const oldestKey = chunkCache.keys().next().value;

@@ -21,15 +21,24 @@ interface LoginSheetProps {
   onClose: () => void;
   onLogin: (auth: AuthState) => void | Promise<void>;
   onLogout: () => void;
+  onResetRecommendations: () => void;
 }
 
 const TOKEN_PAGE = "https://github.com/settings/personal-access-tokens/new";
 
-export function LoginSheet({ auth, onClose, onLogin, onLogout }: LoginSheetProps) {
+export function LoginSheet({ auth, onClose, onLogin, onLogout, onResetRecommendations }: LoginSheetProps) {
   const { panelRef, closeButtonRef, onKeyDown } = useDialog(onClose);
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const preferences = (
+    <section className="translate-quota">
+      <h3>个性化推荐</h3>
+      <p>停留、快划、阅读和推荐反馈记录只保存在本机，最多保留 500 个项目。清除后仍会参考你的 Star。</p>
+      <button type="button" className="btn-small" onClick={onResetRecommendations}>清除浏览偏好</button>
+    </section>
+  );
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -134,6 +143,7 @@ export function LoginSheet({ auth, onClose, onLogin, onLogout }: LoginSheetProps
               在公共设备上使用完，记得退出登录并清除应用数据或浏览器数据。
             </p>
 
+            {preferences}
             <TranslationQuotaSettings />
           </div>
         ) : (
@@ -223,6 +233,7 @@ export function LoginSheet({ auth, onClose, onLogin, onLogout }: LoginSheetProps
               Token 用于向 GitHub 验证身份。Android 版通过 Keystore 加密保存，网页版以明文保存在 localStorage。请只在可信设备上登录。
             </p>
 
+            {preferences}
             <TranslationQuotaSettings />
           </form>
         )}

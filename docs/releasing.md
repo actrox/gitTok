@@ -27,7 +27,7 @@ Remove-Item Env:NEXT_PUBLIC_BASE_PATH
 
 ## 构建 Android 正式包
 
-当前配置为 `com.gittok.app`，版本 `1.3.0`，versionCode 为 `4`。先确认此版本是否已分发。若已分发，更新前递增 versionCode，并同步修改 Android 版本名、package.json 和锁文件中的项目版本。
+当前配置为 `com.gittok.app`，版本 `1.4.0`，versionCode 为 `5`。先确认此版本是否已分发。若已分发，更新前递增 versionCode，并同步修改 Android 版本名、package.json 和锁文件中的项目版本。
 
 1. 准备 Node.js 24、JDK 21、Android SDK Platform 37 和 Build-Tools 37.0.0。在项目根目录运行 `npm ci`。
 2. 参考 [签名模板](../android/keystore.properties.example) 在本机创建 `android/keystore.properties`，配置密钥路径、别名和密码。更新已有安装必须沿用原签名密钥。单独备份密钥和密码。
@@ -51,6 +51,6 @@ Get-FileHash $apk -Algorithm SHA256
 ```
 
 - 对照上个版本核验签名证书。用真机检查全新安装、覆盖升级、登录与退出、搜索、翻译、外链、返回键、备份导入和导出。使用测试账号及可控仓库验证 Star、Fork、Watch。
-- 从已验证的源码提交创建 [Release 草稿](https://github.com/actrox/gitTok/releases/new)，标签如 `v1.3.0`。上传对应的已签名 APK，文件名如 `GitTok-1.3.0.apk`。GitHub 会提供标签源码，无需另传旧 ZIP。
+- 从已验证的源码提交创建 [Release 草稿](https://github.com/actrox/gitTok/releases/new)，标签如 `v1.4.0`。上传对应的已签名 APK，文件名如 `GitTok-1.4.0.apk`。GitHub 会提供标签源码，无需另传旧 ZIP。
 - 发布说明写明主要功能、最低系统 Android 8.0、已知限制和最终 APK 的 SHA-256。测试版勾选 **Pre-release**。完成验证后再发布正式版。
 - 从发布页重新下载并核对哈希，再同步更新 README 中的 APK 下载链接、版本号和对应发布说明。

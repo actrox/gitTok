@@ -17,7 +17,8 @@ import {
   repoZipUrl,
   requestTranslation,
 } from "@/lib/client";
-import { getReadme } from "@/lib/readme";
+import { getLinkedDocument, getReadme } from "@/lib/readme";
+import { chineseDocument, documentPath } from "@/lib/readme-links";
 import { MAX_TRANSLATE_LENGTH, TranslateError } from "@/lib/translate";
 import type { ReadmeResponse, Repo } from "@/lib/types";
 import { useDialog } from "@/lib/useDialog";
@@ -97,7 +98,18 @@ const markdownComponents: Components = {
   },
 };
 
-export function DetailSheet({ repo, token, onClose, onToast }: DetailSheetProps) {
+export function DetailSheet(props: DetailSheetProps) {
+  const [path, setPath] = useState("");
+  // 分开每份文档的加载和翻译状态，避免上一个请求覆盖新打开的中文版本。
+  return <DocumentSheet key={path} {...props} path={path} navigate={setPath} />;
+}
+
+function DocumentSheet({ repo, token, onClose, onToast, path, navigate }: DetailSheetProps & {
+  path: string;
+  navigate: (path: string) => void;
+}) {
+  const cacheKey = path ? `${repo.fullName}/${path}` : repo.fullName;
+  const bodyRef = useRef<HTMLDivElement>(null);
   const { panelRef, closeButtonRef, onKeyDown } = useDialog(onClose);
   const [readme, setReadme] = useState<ReadmeResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -105,7 +117,7 @@ export function DetailSheet({ repo, token, onClose, onToast }: DetailSheetProps)
   const [reloadKey, setReloadKey] = useState(0);
   const [showTranslated, setShowTranslated] = useState(false);
   const [translatedReadme, setTranslatedReadme] = useState<string | null>(
-    () => readmeTranslationCache.get(repo.fullName) ?? null,
+    () => readmeTranslationCache.get(cacheKey) ?? null,
   );
   const [translationNotice, setTranslationNotice] = useState<string | null>(null);
   const [translationTruncated, setTranslationTruncated] = useState(false);
@@ -127,7 +139,7 @@ export function DetailSheet({ repo, token, onClose, onToast }: DetailSheetProps)
     setLoading(true);
     setError(null);
 
-    getReadme(repo.fullName, token)
+    (path ? getLinkedDocument(repo.fullName, path, token) : getReadme(repo.fullName, token))
       .then((data) => {
         if (!cancelled) setReadme(data);
       })
@@ -143,9 +155,10 @@ export function DetailSheet({ repo, token, onClose, onToast }: DetailSheetProps)
     return () => {
       cancelled = true;
     };
-  }, [repo.fullName, reloadKey, token]);
+  }, [repo.fullName, reloadKey, token, path]);
 
-  const rawBase = `https://raw.githubusercontent.com/${repo.fullName}/HEAD/`;
+  const rawBase = `https://raw.githubusercontent.com/${repo.fullName}/HEAD/${path}`;
+  const linkBase = `${repo.url}/blob/HEAD/${path}`;
   const urlTransform = useCallback<UrlTransform>(
     (url, _key, node) => {
       const safe = defaultUrlTransform(url);
@@ -153,14 +166,14 @@ export function DetailSheet({ repo, token, onClose, onToast }: DetailSheetProps)
       if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(safe)) return safe;
       try {
         if (node.tagName === "img") {
-          return new URL(safe.replace(/^\.?\//, ""), rawBase).toString();
+          return new URL(safe, safe.startsWith("/") ? "https://raw.githubusercontent.com/" : rawBase).toString();
         }
-        return new URL(safe, `${repo.url}/`).toString();
+        return new URL(safe, linkBase).toString();
       } catch {
         return safe;
       }
     },
-    [rawBase, repo.url],
+    [rawBase, linkBase],
   );
 
   async function runReadmeTranslation() {
@@ -192,7 +205,7 @@ export function DetailSheet({ repo, token, onClose, onToast }: DetailSheetProps)
         return;
       }
       setTranslatedReadme(result.text);
-      if (translationIsFull) readmeTranslationCache.set(repo.fullName, result.text);
+      if (translationIsFull) readmeTranslationCache.set(cacheKey, result.text);
       setShowTranslated(true);
     } catch (caught) {
       if (!mountedRef.current) return;
@@ -222,6 +235,13 @@ export function DetailSheet({ repo, token, onClose, onToast }: DetailSheetProps)
     if (showTranslated) {
       setShowTranslated(false);
       return;
+    }
+    if (!path && bodyRef.current) {
+      const chinese = chineseDocument(bodyRef.current, repo);
+      if (chinese) {
+        navigate(chinese);
+        return;
+      }
     }
     if (translatedReadme && !translationNotice) {
       setShowTranslated(true);
@@ -306,7 +326,9 @@ export function DetailSheet({ repo, token, onClose, onToast }: DetailSheetProps)
           )}
 
           <div className="readme-toolbar">
-            <span className="readme-heading">README</span>
+            {path ? (
+              <button type="button" className="btn-small" onClick={() => navigate("")}>← 返回 README</button>
+            ) : <span className="readme-heading">README</span>}
             <div className="readme-switch" role="group" aria-label="README 显示语言">
               <button
                 type="button"
@@ -314,7 +336,7 @@ export function DetailSheet({ repo, token, onClose, onToast }: DetailSheetProps)
                 onClick={() => setShowTranslated(false)}
                 aria-pressed={!showTranslated}
               >
-                原文
+                {path ? "文档原文" : "原文"}
               </button>
               <button
                 type="button"
@@ -332,7 +354,7 @@ export function DetailSheet({ repo, token, onClose, onToast }: DetailSheetProps)
                   </>
                 ) : (
                   <>
-                    <TranslateIcon size={14} /> 中文
+                    <TranslateIcon size={14} /> {path ? "机翻" : "中文"}
                   </>
                 )}
               </button>
@@ -395,7 +417,17 @@ export function DetailSheet({ repo, token, onClose, onToast }: DetailSheetProps)
                     README 超过应用内展示上限，已截断；在 GitHub 打开原页面可查看完整文件。
                   </p>
                 )}
-                <div className="markdown-body">
+                <div className="markdown-body" ref={bodyRef}
+                  onClick={(event) => {
+                    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                    const link = event.target instanceof Element ? event.target.closest("a") : null;
+                    if (!link) return;
+                    const next = documentPath(link.href, repo);
+                    if (!next) return;
+                    event.preventDefault();
+                    navigate(next);
+                  }}
+                >
                   <Markdown
                     remarkPlugins={[remarkGfm]}
                     rehypePlugins={[rehypeSlug, rehypeRaw, [rehypeSanitize, sanitizeSchema]]}

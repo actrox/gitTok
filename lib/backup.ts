@@ -1,12 +1,10 @@
 import { Capacitor } from "@capacitor/core";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
-import { checkComment } from "./comments";
 import type {
   GitHubActionsState,
   LibraryState,
   Repo,
-  RepoComment,
   RepoForkInfo,
   RepoSnapshot,
 } from "./types";
@@ -18,7 +16,6 @@ export interface BackupData {
   library: LibraryState;
   translations: Record<string, string>;
   actions: GitHubActionsState;
-  comments: Record<string, RepoComment[]>;
 }
 
 export const EMPTY_LIBRARY_STATE: LibraryState = { likes: {}, favorites: {}, dislikes: {} };
@@ -28,7 +25,6 @@ export function createBackup(
   library: LibraryState,
   translations: Record<string, string>,
   actions: GitHubActionsState,
-  comments: Record<string, RepoComment[]>,
 ): BackupData {
   return {
     app: "GitTok",
@@ -37,7 +33,6 @@ export function createBackup(
     library,
     translations,
     actions,
-    comments,
   };
 }
 
@@ -88,7 +83,7 @@ function sanitizeRepo(value: unknown): Repo | null {
     listLabel: asString(value.listLabel, "分享") || "分享",
     ruleLabel: typeof value.ruleLabel === "string" ? value.ruleLabel : null,
     defaultBranch: typeof value.defaultBranch === "string" ? value.defaultBranch : null,
-    source: value.source === "new" ? "new" : "search",
+    source: value.source === "new" || value.source === "discovery" ? value.source : "search",
   };
 }
 
@@ -152,31 +147,6 @@ function sanitizeTranslations(value: unknown): Record<string, string> {
   return result;
 }
 
-function sanitizeComments(value: unknown): Record<string, RepoComment[]> {
-  if (!isRecord(value)) return {};
-  const result: Record<string, RepoComment[]> = {};
-  let total = 0;
-  for (const [repoId, entries] of Object.entries(value)) {
-    if (total >= 2000) break;
-    if (!Array.isArray(entries)) continue;
-    const comments: RepoComment[] = [];
-    for (const entry of entries) {
-      if (!isRecord(entry) || total >= 2000) continue;
-      const checked = checkComment(asString(entry.text));
-      if (!checked.ok) continue;
-      const at = asNumber(entry.at);
-      const id = asString(entry.id) || `imported-${repoId}-${at}-${total}`;
-      comments.push({ id, text: checked.text, at });
-      total += 1;
-    }
-    if (comments.length > 0) {
-      comments.sort((a, b) => a.at - b.at);
-      result[repoId] = comments;
-    }
-  }
-  return result;
-}
-
 export function parseBackup(text: string): BackupData {
   let raw: unknown;
   try {
@@ -195,6 +165,7 @@ export function parseBackup(text: string): BackupData {
     version: 1,
     exportedAt: asString(raw.exportedAt, new Date(0).toISOString()),
     library: {
+      bookmarks: sanitizeSnapshotMap(libraryRaw.bookmarks),
       likes: sanitizeSnapshotMap(libraryRaw.likes),
       favorites: sanitizeSnapshotMap(libraryRaw.favorites),
       dislikes: sanitizeNumberMap(libraryRaw.dislikes),
@@ -204,12 +175,12 @@ export function parseBackup(text: string): BackupData {
       forks: sanitizeForkMap(actionsRaw.forks),
       watching: sanitizeNumberMap(actionsRaw.watching),
     },
-    comments: sanitizeComments(raw.comments),
   };
 }
 
 export function mergeLibrary(current: LibraryState, incoming: LibraryState): LibraryState {
   return {
+    bookmarks: { ...current.bookmarks, ...incoming.bookmarks },
     likes: { ...current.likes, ...incoming.likes },
     favorites: { ...current.favorites, ...incoming.favorites },
     dislikes: { ...current.dislikes, ...incoming.dislikes },
@@ -221,20 +192,6 @@ export function mergeActions(current: GitHubActionsState, incoming: GitHubAction
     forks: { ...current.forks, ...incoming.forks },
     watching: { ...current.watching, ...incoming.watching },
   };
-}
-
-export function mergeComments(
-  current: Record<string, RepoComment[]>,
-  incoming: Record<string, RepoComment[]>,
-): Record<string, RepoComment[]> {
-  const merged: Record<string, RepoComment[]> = { ...current };
-  for (const [repoId, comments] of Object.entries(incoming)) {
-    const byId = new Map<string, RepoComment>();
-    for (const comment of comments) byId.set(comment.id, comment);
-    for (const comment of current[repoId] ?? []) byId.set(comment.id, comment);
-    merged[repoId] = [...byId.values()].sort((a, b) => a.at - b.at);
-  }
-  return merged;
 }
 
 export type ExportResult = "downloaded" | "shared" | "cancelled";
