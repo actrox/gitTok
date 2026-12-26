@@ -27,18 +27,23 @@ Remove-Item Env:NEXT_PUBLIC_BASE_PATH
 
 ## 构建 Android 正式包
 
-当前配置为 `com.gittok.app`，版本 `1.4.0`，versionCode 为 `5`。先确认此版本是否已分发。若已分发，更新前递增 versionCode，并同步修改 Android 版本名、package.json 和锁文件中的项目版本。
+当前配置为 `com.gittok.app`，版本 `1.4.0`，versionCode 为 `6`。先确认此版本是否已分发。若已分发，更新前递增 versionCode，并同步修改 Android 版本名、package.json 和锁文件中的项目版本。
 
-1. 准备 Node.js 24、JDK 21、Android SDK Platform 37 和 Build-Tools 37.0.0。在项目根目录运行 `npm ci`。
-2. 参考 [签名模板](../android/keystore.properties.example) 在本机创建 `android/keystore.properties`，配置密钥路径、别名和密码。更新已有安装必须沿用原签名密钥。单独备份密钥和密码。
-3. 确认环境和 `.env*` 中未设置 Pages 子路径。在项目根目录执行以下命令。
+1. 准备 Node.js 24、JDK 21、Android SDK Platform 37、Build-Tools 36.0.0 和 37.0.0。项目自带 Gradle 9.8.2 Wrapper。首次安装依赖执行 `npm ci`。
+2. 参考 [签名模板](../android/keystore.properties.example) 创建 `android/keystore.properties`，也可以用环境变量 `GITTOK_SIGNING_FILE` 指向仓库外的配置文件。配置里的 `storeFile` 相对该文件所在目录解析。请保留原签名密钥，单独备份密码。
+3. 使用系统环境变量 `JAVA_HOME`、`ANDROID_HOME`，或在本机创建已忽略的 `.android-build/environment.json`。可填写上述变量及 `ANDROID_USER_HOME`、`GRADLE_USER_HOME`、`GITTOK_SIGNING_FILE` 的绝对路径。本机文件优先，仅作用于本项目的 Gradle 构建进程。
+4. 在项目根目录运行以下任一命令。每条命令均会重新构建网页、同步 Capacitor 并调用 Gradle。请确保构建环境未设置 Pages 子路径。
 
 ```powershell
-npm run android:sync
-.\android\gradlew.bat -p android assembleRelease
+npm run android:apk
+npm run android:aab
+npm run android:release
 ```
 
-macOS 或 Linux 可在同步后执行 `cd android && sh gradlew assembleRelease`。缺少签名配置时构建出的未签名包不可作为正式版发布。
+第三条同时生成 APK 和 AAB。没有签名配置时，发布命令会停止。Android Studio 或直接调用 Wrapper 时请使用对应环境变量，或使用标准的 `android/keystore.properties`。
+
+- APK 位于 `android/app/build/outputs/apk/release/app-release.apk`
+- AAB 位于 `android/app/build/outputs/bundle/release/app-release.aab`
 
 ## 验证并发布 APK
 

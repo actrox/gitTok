@@ -8,9 +8,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 def keystoreProperties = new Properties()
-def keystorePropertiesFile = rootProject.file('keystore.properties')
+// 允许签名文件留在独立目录，避免复制密钥或把密码写进构建脚本。
+def keystorePropertiesFile = rootProject.file(System.getenv('GITTOK_SIGNING_FILE') ?: 'keystore.properties')
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+    keystorePropertiesFile.withInputStream { keystoreProperties.load(it) }
 }
 
 android {
@@ -19,7 +20,7 @@ android {
     defaultConfig {
         applicationId "com.gittok.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 5
+        versionCode 6
         versionName "1.4.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -31,7 +32,8 @@ android {
     signingConfigs {
         release {
             if (keystorePropertiesFile.exists()) {
-                storeFile rootProject.file(keystoreProperties['storeFile'])
+                def keyFile = new File(keystoreProperties['storeFile'])
+                storeFile = keyFile.absolute ? keyFile : new File(keystorePropertiesFile.parentFile, keyFile.path)
                 storePassword keystoreProperties['storePassword']
                 keyAlias keystoreProperties['keyAlias']
                 keyPassword keystoreProperties['keyPassword']

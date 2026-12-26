@@ -9,7 +9,9 @@
     "preview": "npx --yes serve@14 out",
     "typecheck": "tsc --noEmit",
     "android:sync": "npm run build && npx cap sync android",
-    "android:apk": "npm run android:sync && cd android && ./gradlew assembleRelease",
+    "android:apk": "npm run android:sync && node scripts/android-release.mjs apk",
+    "android:aab": "npm run android:sync && node scripts/android-release.mjs aab",
+    "android:release": "npm run android:sync && node scripts/android-release.mjs release",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"

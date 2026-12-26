@@ -9,7 +9,7 @@
 | 网页版 | [在线体验 GitTok](https://actrox.github.io/gitTok/) · 无需登录即可浏览和搜索。 |
 | Android 版 | [下载 v1.4.0 正式版 APK](https://github.com/actrox/gitTok/releases/download/v1.4.0/GitTok-1.4.0.apk) · Android 8.0 及以上 · [版本说明与校验值](https://github.com/actrox/gitTok/releases/tag/v1.4.0) |
 
-Android 版启动或回到前台时会检查 GitHub 最新正式版，发现新版会询问是否下载。安装需要在系统中确认。1.3.0 用户请先手动安装 1.4.0。
+Android 版启动或回到前台时会检查 GitHub 最新正式版，发现新版会询问是否下载。安装需要在系统中确认。当前安装包为完整源码构建的 1.4.0（构建号 6）。从 1.3.0 或 1.4.0 初版升级请手动下载安装。
 
 ## 界面预览
 
